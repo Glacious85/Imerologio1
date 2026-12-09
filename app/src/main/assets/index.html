@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ημερολόγιο σκέψεων</title>
+<style>
+/* VOICE: tender, calm, private — a quiet evening notebook
+   IDEA: a bedside notebook with one question per page, read aloud
+   PICTURE: the working page itself: big question, answer field, large mic
+   COLOUR+TYPE: dusk indigo ground, warm paper card, apricot accent; Literata questions, Commissioner UI
+   LAYOUT: one narrow column, phone first, step dots on top, controls at thumb height */
+:root{color-scheme:light dark;--bg:#e9e6f1;--card:#fffdf8;--ink:#1d1b33;--mute:#625e7d;--line:#dcd7e8;--acc:#d9653b;--acc2:#3b3577;--soft:#f6eee6}
+@media (prefers-color-scheme:dark){:root{--bg:#14132a;--card:#1f1d3b;--ink:#ece9f7;--mute:#a7a2c6;--line:#34315a;--acc:#f29a6e;--acc2:#8f88e0;--soft:#2a2747}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Commissioner,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:600px;margin:0 auto;padding:16px max(4vw,14px) 40px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 2px 14px}
+.top h1{font:600 20px/1.2 Commissioner,sans-serif;margin:0}
+.top small{display:block;color:var(--mute);font-size:14px;font-weight:400}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);border:1px solid var(--line)}
+.ic svg{width:22px;height:22px}
+.ic[aria-pressed=false]{opacity:.5}
+</style>
+<header class="top">
+  <div><h1>Ημερολόγιο σκέψεων</h1><small id="today"></small></div>
+  <button class="ic" id="voiceTog" aria-pressed="true" title="Φωνητική ανάγνωση ερωτήσεων" aria-label="Φωνή ενεργή">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
+  </button>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,5vw,28px);box-shadow:0 10px 30px -18px #0004}
+.hello{position:relative;overflow:hidden}
+.hello svg.moon{position:absolute;right:-30px;top:-30px;width:170px;height:170px;opacity:.9}
+.hello h2{font:500 clamp(28px,7vw,38px)/1.08 Literata,serif;margin:0 0 8px;max-width:13ch;text-wrap:balance;position:relative}
+.hello p{color:var(--mute);margin:0 0 20px;max-width:34ch;position:relative}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:16px;background:var(--acc);color:#fff;font-weight:600;font-size:17px}
+.ghost{min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-weight:500}
+.status{display:inline-flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);margin-bottom:14px;position:relative}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--acc)}
+.dot.ok{background:#4f9c78}
+h3{font:600 15px/1.3 Commissioner,sans-serif;color:var(--mute);margin:28px 4px 10px}
+.list{display:grid;gap:10px}
+.item{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.item b{display:block;font-weight:600;font-size:14px;color:var(--mute)}
+.item span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item i{font-style:normal;font-size:13px;color:var(--acc2);font-weight:600}
+.empty{color:var(--mute);padding:16px;text-align:center;border:1px dashed var(--line);border-radius:16px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.note{font-size:13px;color:var(--mute);margin-top:26px;line-height:1.5}
+.note a{color:var(--acc2)}
+.rem{margin-top:14px;padding:6px 18px;display:grid}
+.remrow{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px}
+.remrow+.remrow{border-top:1px solid var(--line)}
+.remrow small{display:block;color:var(--mute);font-size:13px}
+input[type=time]{font-size:17px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--soft)}
+.sw{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw:checked{background:var(--acc)}.sw:checked::after{transform:translateX(22px)}
+.tel{color:var(--acc2);font-weight:700;text-decoration:underline;padding:0 2px}
+.bak{margin-top:14px}.bak summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:500}
+#bakFile{max-width:100%;font-size:14px}
+</style>
+<main id="home">
+  <section class="card hello">
+    <svg class="moon" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="g" cx="40%" cy="40%"><stop offset="0" stop-color="#f6c7a4"/><stop offset="1" stop-color="#e07a4d"/></radialGradient></defs><circle cx="50" cy="50" r="34" fill="url(#g)" opacity=".85"/><circle cx="64" cy="40" r="30" fill="var(--card)"/><circle cx="20" cy="78" r="2" fill="var(--acc2)"/><circle cx="12" cy="40" r="1.5" fill="var(--acc2)"/></svg>
+    <div class="status"><span class="dot" id="todayDot"></span><span id="todayTxt">Δεν έχεις γράψει ακόμα σήμερα</span></div>
+    <h2 id="greet">Πώς ήταν η μέρα σου;</h2>
+    <p>Θα σε ρωτήσω επτά πράγματα, ένα τη φορά. Απάντησε με τη φωνή σου ή γράφοντας.</p>
+    <button class="big" id="startBtn">Ξεκίνα τη σημερινή καταγραφή</button>
+    <button class="ghost" id="resumeBtn" style="width:100%;margin-top:10px" hidden>Συνέχισε την ημιτελή</button>
+  </section>
+
+  <p class="note" id="ttsNote" hidden>Δεν βρέθηκε ελληνική φωνή στο κινητό. Πήγαινε Ρυθμίσεις → Προσβασιμότητα (ή Γλώσσα) → Μετατροπή κειμένου σε ομιλία και εγκατάστησε τα ελληνικά.</p>
+  <section class="card rem" id="remBox">
+    <label class="remrow"><span><b>Καθημερινή υπενθύμιση</b><small id="remMsg"></small></span><input type="checkbox" id="remOn" class="sw"></label>
+    <label class="remrow"><span>Ώρα</span><input type="time" id="remTime" value="21:00"></label>
+  </section>
+  <h3>Προηγούμενες καταγραφές</h3>
+  <div class="list" id="list"><div class="empty">Φορτώνουν…</div></div>
+  <div class="tools">
+    <button class="ghost" id="copyAll">Αντιγραφή όλων ως κείμενο</button>
+    <button class="ghost" id="copyBak">Αντιγραφή αντιγράφου ασφαλείας</button>
+    <button class="ghost" id="shareBak">Αποθήκευση αντιγράφου σε…</button>
+  </div>
+  <details class="bak"><summary>Επαναφορά από αντίγραφο ασφαλείας</summary>
+    <p class="note" style="margin-top:8px">Επικόλλησε εδώ το κείμενο του αντιγράφου ασφαλείας.</p>
+    <textarea id="bakTxt" style="min-height:90px" placeholder="Επικόλληση αντιγράφου…"></textarea>
+    <div class="tools"><button class="ghost" id="bakGo">Επαναφορά</button></div>
+    <p class="note" id="bakMsg"></p>
+  </details>
+  <p class="note" id="storeNote"></p>
+  <p class="note">Η εφαρμογή συνοδεύει τη θεραπεία σου, δεν την αντικαθιστά. Αν νιώσεις ότι δεν είσαι ασφαλής: <button class="tel" data-tel="112">112</button>, Γραμμή παρέμβασης για την αυτοκτονία <button class="tel" data-tel="1018">1018</button>, Γραμμή ψυχοκοινωνικής υποστήριξης <button class="tel" data-tel="10306">10306</button>.</p>
+</main>
+
+<style>
+.steps{display:flex;gap:6px;margin:0 2px 14px}
+.steps i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.steps i.on{background:var(--acc)}.steps i.done{background:var(--acc2)}
+.lab{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;color:var(--acc2);font-size:14px;margin-bottom:6px}
+.q{font:400 clamp(23px,6vw,30px)/1.22 Literata,serif;margin:0 0 6px;text-wrap:balance}
+.hint{color:var(--mute);margin:0 0 16px;font-size:15px}
+textarea{width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);background:var(--soft);border-radius:16px;padding:14px;font-size:17px;line-height:1.5}
+.partial{min-height:22px;color:var(--mute);font-style:italic;font-size:15px;margin:6px 2px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.chips button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.rate{margin-top:16px}
+.rate label{display:flex;justify-content:space-between;font-size:15px;font-weight:500}
+.rate output{font-weight:700;color:var(--acc);white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc);height:36px}
+.microw{display:flex;align-items:center;gap:14px;margin-top:16px}
+.mic{width:76px;height:76px;flex:none;border-radius:50%;background:var(--acc2);color:#fff;display:grid;place-items:center;transition:transform .2s}
+.mic svg{width:32px;height:32px}
+.mic.live{background:var(--acc);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07);box-shadow:0 0 0 10px #f29a6e33}}
+.microw p{margin:0;color:var(--mute);font-size:15px}
+.nav{display:flex;gap:10px;margin-top:18px}
+.nav .big{flex:1}
+</style>
+<main id="sess" hidden>
+  <div class="steps" id="steps"></div>
+  <section class="card">
+    <div class="lab"><span id="stepLab"></span><button class="ic" id="speakBtn" aria-label="Άκουσε ξανά την ερώτηση" title="Άκουσε ξανά"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/></svg></button></div>
+    <h2 class="q" id="qText"></h2>
+    <p class="hint" id="qHint"></p>
+    <textarea id="ans" placeholder="Γράψε ή πάτα το μικρόφωνο…"></textarea>
+    <div class="partial" id="partial" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <div id="rates"></div>
+    <div class="microw" id="micRow">
+      <button class="mic" id="mic" aria-label="Μίλα"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <p id="micMsg">Πάτα και μίλα. Πάτα ξανά για να σταματήσεις.</p>
+    </div>
+  </section>
+  <div class="nav">
+    <button class="ghost" id="backBtn">Πίσω</button>
+    <button class="big" id="nextBtn">Επόμενο</button>
+  </div>
+  <button class="ghost" id="quitBtn" style="margin-top:10px;width:100%">Αποθήκευση για αργότερα</button>
+</main>
+
+<style>
+.sum dl{margin:0;display:grid;gap:14px}
+.sum dt{font-weight:600;font-size:14px;color:var(--acc2)}
+.sum dd{margin:2px 0 0;white-space:pre-wrap}
+.sum .when{color:var(--mute);font-size:14px;margin:0 0 6px}
+.sum h2{font:500 26px/1.15 Literata,serif;margin:0 0 16px}
+.shift{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:14px;padding:12px 14px;margin-bottom:16px;font-weight:500}
+.shift b{color:var(--acc);font-size:20px}
+.danger{color:#c0392b;border-color:#c0392b55}
+.confirm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
+</style>
+<main id="view" hidden>
+  <section class="card sum" id="sumCard"></section>
+  <div class="tools">
+    <button class="big" id="homeBtn" style="flex:1 1 100%">Τέλος</button>
+    <button class="ghost" id="copyOne">Αντιγραφή</button>
+    <button class="ghost" id="editOne">Επεξεργασία</button>
+    <button class="ghost danger" id="delOne">Διαγραφή</button>
+  </div>
+  <div class="confirm" id="delConfirm" hidden>Να διαγραφεί οριστικά; <button class="ghost danger" id="delYes">Ναι, διαγραφή</button><button class="ghost" id="delNo">Όχι</button></div>
+  <p class="note" id="viewMsg"></p>
+</main>
+
+</div>
+
+<script>
+{
+const STEPS=[
+ {k:'sit',lab:'Κατάσταση',q:'Τι συνέβη;',h:'Πού ήσουν, με ποιον, τι ώρα; Περίγραψε μόνο τα γεγονότα.'},
+ {k:'thought',lab:'Σκέψη',q:'Ποια σκέψη πέρασε από το μυαλό σου;',h:'Τι είπες στον εαυτό σου εκείνη τη στιγμή;',r:[['belief','Πόσο την πιστεύεις']]},
+ {k:'emotion',lab:'Συναίσθημα',q:'Τι ένιωσες;',h:'Ένα ή περισσότερα συναισθήματα, και πόσο έντονα.',chips:['Άγχος','Λύπη','Θυμός','Φόβος','Ντροπή','Ενοχή','Απογοήτευση','Μοναξιά','Ζήλια','Αμηχανία'],r:[['intensity','Ένταση']]},
+ {k:'behav',lab:'Συμπεριφορά',q:'Τι έκανες;',h:'Ή τι είχες την τάση να κάνεις; Τι παρατήρησες στο σώμα σου;'},
+ {k:'pro',lab:'Στοιχεία υπέρ',q:'Ποια στοιχεία δείχνουν ότι η σκέψη είναι σωστή;',h:'Μόνο γεγονότα, όχι εντυπώσεις ή υποθέσεις.'},
+ {k:'con',lab:'Στοιχεία κατά',q:'Ποια στοιχεία δείχνουν ότι η σκέψη δεν είναι σωστή;',h:'Τι θα έλεγες σε έναν φίλο που σκέφτεται το ίδιο; Τι θα έλεγε ένας άνθρωπος που σε αγαπά;'},
+ {k:'alt',lab:'Εναλλακτική σκέψη',q:'Ποια πιο ισορροπημένη σκέψη θα μπορούσες να κάνεις;',h:'Λάβε υπόψη και τα στοιχεία υπέρ και τα στοιχεία κατά.',r:[['altBelief','Πόσο πιστεύεις τη νέα σκέψη'],['after','Ένταση συναισθήματος τώρα']]}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dayKey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fmt=ts=>new Date(ts).toLocaleString('el-GR',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+let entries=[],cur=null,step=0,shown=null,tts=null,dict=null,listening=false,voiceOn=ls.get('voiceOn')!==false;
+
+$('today').textContent=new Date().toLocaleDateString('el-GR',{weekday:'long',day:'numeric',month:'long'});
+const hr=new Date().getHours();
+$('greet').textContent=hr<12?'Καλημέρα. Τι κουβαλάς σήμερα;':hr<19?'Πώς πάει η μέρα σου;':'Πώς ήταν η μέρα σου;';
+
+function show(v){for(const id of ['home','sess','view'])$(id).hidden=id!==v;window.scrollTo(0,0)}
+function setVoice(){$('voiceTog').setAttribute('aria-pressed',voiceOn);$('voiceTog').setAttribute('aria-label',voiceOn?'Φωνή ενεργή':'Φωνή κλειστή')}
+setVoice();
+
+/* ---------- storage ---------- */
+function sortE(){entries.sort((a,b)=>b.ts-a.ts)}
+function loadLocal(){entries=ls.get('entries')||[];sortE();renderList()}
+async function saveEntry(e){
+  const i=entries.findIndex(x=>x.id===e.id);if(i>=0)entries[i]=e;else entries.push(e);sortE();
+  ls.set('entries',entries);renderList();
+}
+async function delEntry(id){
+  entries=entries.filter(x=>x.id!==id);ls.set('entries',entries);renderList();
+}
+function renderList(){
+  const L=$('list');
+  if(!entries.length){L.innerHTML='<div class="empty">Δεν υπάρχει ακόμα καμία καταγραφή.</div>'}
+  else L.innerHTML=entries.map(e=>{
+    const a=e.a||{},r=e.r||{};
+    const shift=(r.intensity!=null&&r.after!=null)?`<i>Ένταση ${r.intensity} → ${r.after}</i>`:'';
+    return `<button class="item" data-id="${esc(e.id)}"><b>${esc(fmt(e.ts))}</b><span>${esc(a.thought||a.sit||'(χωρίς κείμενο)')}</span>${shift}</button>`}).join('');
+  const done=entries.some(e=>e.day===dayKey(new Date()));
+  $('todayDot').classList.toggle('ok',done);
+  $('todayTxt').textContent=done?'Έχεις κάνει καταγραφή σήμερα':'Δεν έχεις γράψει ακόμα σήμερα';
+  $('startBtn').textContent=done?'Νέα καταγραφή':'Ξεκίνα τη σημερινή καταγραφή';
+  $('resumeBtn').hidden=!ls.get('draft');
+}
+$('list').addEventListener('click',ev=>{const b=ev.target.closest('.item');if(!b)return;const e=entries.find(x=>x.id===b.dataset.id);if(e)openView(e)});
+
+/* ---------- voice ---------- */
+const A=window.Android;
+function speak(text){if(!voiceOn||!A)return;try{A.speak(text)}catch(e){}}
+function stopSpeak(){try{A&&A.stopSpeak()}catch(e){}}
+function micUI(){$('mic').classList.toggle('live',listening);$('mic').setAttribute('aria-label',listening?'Σταμάτα':'Μίλα');
+  $('micMsg').textContent=listening?'Σε ακούω… Πάτα για να σταματήσεις.':'Πάτα και μίλα. Πάτα ξανά για να σταματήσεις.'}
+async function stopDict(){if(!A||!listening)return;try{A.stopListen()}catch(e){}listening=false;micUI()}
+$('mic').addEventListener('click',()=>{if(!A)return;if(listening){stopDict();return}stopSpeak();try{A.startListen()}catch(e){}});
+$('voiceTog').addEventListener('click',()=>{voiceOn=!voiceOn;ls.set('voiceOn',voiceOn);setVoice();if(!voiceOn)stopSpeak()});
+$('speakBtn').addEventListener('click',()=>{const s=STEPS[step];speak(s.q+' '+s.h)});
+
+/* ---------- session ---------- */
+function newEntry(){const d=new Date();return{id:'e'+d.getTime().toString(36)+Math.random().toString(36).slice(2,6),ts:d.getTime(),day:dayKey(d),a:{},r:{intensity:50,belief:50,altBelief:50,after:50}}}
+function collect(){if(!cur)return;cur.a[STEPS[step].k]=$('ans').value.trim();for(const el of document.querySelectorAll('#rates input'))cur.r[el.name]=+el.value;if(!cur.saved)ls.set('draft',{cur,step})}
+function renderStep(){
+  const s=STEPS[step];
+  $('steps').innerHTML=STEPS.map((_,i)=>`<i class="${i<step?'done':i===step?'on':''}"></i>`).join('');
+  $('stepLab').textContent=(step+1)+' / 7 · '+s.lab;
+  $('qText').textContent=s.q;$('qHint').textContent=s.h;
+  $('ans').value=cur.a[s.k]||'';$('partial').textContent='';
+  $('chips').innerHTML=(s.chips||[]).map(c=>`<button type="button">${c}</button>`).join('');
+  $('rates').innerHTML=(s.r||[]).map(([n,l])=>`<div class="rate"><label for="r_${n}">${l}<output id="o_${n}">${cur.r[n]??50}%</output></label><input type="range" id="r_${n}" name="${n}" min="0" max="100" step="5" value="${cur.r[n]??50}"></div>`).join('');
+  $('backBtn').disabled=step===0;$('backBtn').style.opacity=step===0?.4:1;
+  $('nextBtn').textContent=step===6?'Ολοκλήρωση':'Επόμενο';
+  $('micRow').hidden=!dict;
+  if(step===6&&cur.a.thought){$('qHint').textContent='Η αρχική σκέψη: «'+cur.a.thought+'». '+s.h}
+  speak(s.q+' '+s.h);
+}
+$('rates').addEventListener('input',e=>{if(e.target.type==='range')$('o_'+e.target.name).textContent=e.target.value+'%'});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=$('ans');t.value=(t.value.trim()?t.value.trim()+', ':'')+b.textContent;collect()});
+$('ans').addEventListener('input',collect);
+async function start(entry,at){stopSpeak();cur=entry;step=at||0;show('sess');renderStep()}
+$('startBtn').addEventListener('click',()=>{ls.del('draft');start(newEntry(),0)});
+$('resumeBtn').addEventListener('click',()=>{const d=ls.get('draft');if(d)start(d.cur,d.step)});
+$('backBtn').addEventListener('click',async()=>{if(step===0)return;await stopDict();collect();step--;renderStep()});
+$('nextBtn').addEventListener('click',async()=>{
+  await stopDict();collect();
+  if(step<6){step++;renderStep();return}
+  stopSpeak();const wasEdit=!!cur.saved;cur.saved=true;ls.del('draft');await saveEntry(cur);openView(cur);
+  if(!wasEdit)speak('Μπράβο που το έκανες. Η καταγραφή αποθηκεύτηκε.');
+});
+$('quitBtn').addEventListener('click',async()=>{await stopDict();collect();stopSpeak();show('home');renderList()});
+
+/* ---------- view ---------- */
+function asText(e){const a=e.a||{},r=e.r||{};
+  return fmt(e.ts)+'\n'+STEPS.map(s=>s.lab+': '+(a[s.k]||'—')+(s.k==='thought'?` (πίστη ${r.belief}%)`:s.k==='emotion'?` (ένταση ${r.intensity}%)`:s.k==='alt'?` (πίστη ${r.altBelief}%)\nΣυναίσθημα μετά: ${r.after}%`:'')).join('\n')}
+function openView(e){
+  shown=e;const a=e.a||{},r=e.r||{};
+  $('sumCard').innerHTML=`<p class="when">${esc(fmt(e.ts))}</p><h2>Η καταγραφή σου</h2>
+   <div class="shift">Ένταση συναισθήματος <b>${esc(r.intensity)}%</b> → <b>${esc(r.after)}%</b></div>
+   <dl>${STEPS.map(s=>`<div><dt>${s.lab}${s.k==='thought'?' · πίστη '+esc(r.belief)+'%':s.k==='alt'?' · πίστη '+esc(r.altBelief)+'%':''}</dt><dd>${esc(a[s.k]||'—')}</dd></div>`).join('')}</dl>`;
+  $('delConfirm').hidden=true;$('viewMsg').textContent='';show('view');
+}
+async function copy(t){try{if(A)return A.copy(t);await navigator.clipboard.writeText(t);return true}catch(e){return false}}
+$('copyOne').addEventListener('click',async()=>{$('viewMsg').textContent=await copy(asText(shown))?'Αντιγράφηκε.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
+$('copyAll').addEventListener('click',async()=>{const ok=await copy(entries.map(asText).join('\n\n———\n\n'));$('storeNote').textContent=ok?'Αντιγράφηκαν όλες οι καταγραφές.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
+$('copyBak').addEventListener('click',async()=>{const ok=await copy('IMEROLOGIO-BACKUP\n'+JSON.stringify(entries));$('storeNote').textContent=ok?'Το αντίγραφο αντιγράφηκε. Επικόλλησέ το σε μια σημείωση ή ένα αρχείο στο κινητό σου.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
+$('bakGo').addEventListener('click',()=>{
+  try{const t=$('bakTxt').value.trim().replace(/^IMEROLOGIO-BACKUP\s*/,'');const arr=JSON.parse(t);if(!Array.isArray(arr))throw 0;
+    const have=new Set(entries.map(x=>x.id));let n=0;
+    for(const e of arr){if(e&&typeof e.id==='string'&&typeof e.ts==='number'&&!have.has(e.id)){entries.push({id:e.id,ts:e.ts,day:String(e.day||dayKey(new Date(e.ts))),a:e.a||{},r:e.r||{},saved:true});n++}}
+    sortE();ls.set('entries',entries);renderList();$('bakMsg').textContent='Επαναφέρθηκαν '+n+' καταγραφές.';$('bakTxt').value=''}
+  catch(err){$('bakMsg').textContent='Το κείμενο δεν μοιάζει με αντίγραφο ασφαλείας της εφαρμογής.'}
+});
+$('homeBtn').addEventListener('click',()=>{stopSpeak();show('home');renderList()});
+$('editOne').addEventListener('click',()=>start(JSON.parse(JSON.stringify(shown)),0));
+$('delOne').addEventListener('click',()=>{$('delConfirm').hidden=false});
+$('delNo').addEventListener('click',()=>{$('delConfirm').hidden=true});
+$('delYes').addEventListener('click',async()=>{await delEntry(shown.id);show('home')});
+
+/* ---------- boot ---------- */
+loadLocal();
+$('storeNote').textContent='Οι καταγραφές σου αποθηκεύονται μόνο σε αυτό το κινητό. Η εφαρμογή δεν έχει καν πρόσβαση στο internet. Αν την απεγκαταστήσεις ή σβήσεις τα δεδομένα της, χάνονται: κράτα κάθε τόσο αντίγραφο ασφαλείας.';
+dict=!!A;
+window.onPartial=t=>{$('partial').textContent=t||''};
+window.onFinal=t=>{if(!t)return;const x=$('ans');x.value=(x.value.trim()?x.value.trimEnd()+' ':'')+t.trim();$('partial').textContent='';collect()};
+window.onListenState=on=>{listening=!!on;micUI();if(!on)$('partial').textContent=''};
+window.onListenError=m=>{listening=false;micUI();$('micMsg').textContent=m};
+window.onTtsMissing=()=>{$('ttsNote').hidden=false};
+window.goBack=()=>{if(!$('sess').hidden){$('quitBtn').click();return true}if(!$('view').hidden){$('homeBtn').click();return true}return false};
+/* καθημερινή υπενθύμιση */
+function showRem(v){const [t,on]=String(v||'21:00|0').split('|');$('remTime').value=t;$('remOn').checked=on==='1';
+  $('remMsg').textContent=on==='1'?'Θα σου θυμίζω κάθε μέρα στις '+t+'.':'Η υπενθύμιση είναι κλειστή.'}
+window.onReminder=showRem;
+function pushRem(){const [h,m]=($('remTime').value||'21:00').split(':').map(Number);try{A.setReminder(h,m,$('remOn').checked)}catch(e){}}
+if(A){try{showRem(A.getReminder())}catch(e){}$('remTime').addEventListener('change',pushRem);$('remOn').addEventListener('change',pushRem)}
+else $('remBox').hidden=true;
+$('shareBak').addEventListener('click',()=>{try{A.share('IMEROLOGIO-BACKUP\n'+JSON.stringify(entries))}catch(e){}});
+if(!A)$('shareBak').hidden=true;
+document.querySelectorAll('[data-tel]').forEach(b=>b.addEventListener('click',()=>{try{A.openUrl('tel:'+b.dataset.tel)}catch(e){}}));
+$('micRow').hidden=true;
+}
+</script>
+</body>
+</html>

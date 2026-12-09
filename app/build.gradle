@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'gr.imerologio.app'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'gr.imerologio.app'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName "1.0." + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        release {
+            // Σταθερό κλειδί υπογραφής, ώστε κάθε νέα έκδοση να εγκαθίσταται πάνω στην παλιά
+            storeFile file('signing.jks')
+            storePassword System.getenv('KS_PASS') ?: 'imerologio-personal'
+            keyAlias 'imerologio'
+            keyPassword System.getenv('KS_PASS') ?: 'imerologio-personal'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

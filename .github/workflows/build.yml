@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/signing.jks
+          else
+            echo "::warning::Δεν βρέθηκε μόνιμο κλειδί (secret KEYSTORE_B64). Δημιουργείται προσωρινό."
+            keytool -genkeypair -keystore app/signing.jks -storepass imerologio-personal -keypass imerologio-personal \
+              -alias imerologio -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Imerologio"
+          fi
+
+      - name: Build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk Imerologio.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Ημερολόγιο σκέψεων 1.0.${{ github.run_number }}
+          body: Κατέβασε το Imerologio.apk από το κινητό και άνοιξέ το για εγκατάσταση.
+          files: Imerologio.apk
+          make_latest: true
