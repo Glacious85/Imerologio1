@@ -16,6 +16,7 @@ import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -35,7 +36,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final Locale GREEK = new Locale("el", "GR");
-    private static final int REQ_MIC = 1, REQ_NOTIF = 2;
+    private static final int REQ_MIC = 1, REQ_NOTIF = 2, REQ_FILE = 3;
+    private ValueCallback<Uri[]> fileCb;
 
     private WebView web;
     private TextToSpeech tts;
@@ -56,7 +58,19 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setBlockNetworkLoads(true);           // καμία σύνδεση στο internet
         s.setTextZoom(100);
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/json", "application/octet-stream"});
+                try { startActivityForResult(i, REQ_FILE); } catch (Exception e) { fileCb.onReceiveValue(null); fileCb = null; return false; }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
@@ -166,6 +180,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FILE || fileCb == null) return;
+        Uri u = (res == RESULT_OK && data != null) ? data.getData() : null;
+        fileCb.onReceiveValue(u == null ? null : new Uri[]{u});
+        fileCb = null;
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (listening) stopRecognition();
@@ -245,6 +268,13 @@ public class MainActivity extends Activity {
             } catch (Exception ex) {
                 js("window.onPdfSaved&&window.onPdfSaved(false,'')");
             }
+        }
+        @JavascriptInterface public boolean canAutoBackup() { return Build.VERSION.SDK_INT >= 29; }
+        @JavascriptInterface public void autoBackup(String text) {
+            new Thread(() -> {
+                boolean ok = Backup.write(MainActivity.this, text);
+                js("window.onAutoBackup&&window.onAutoBackup(" + ok + ")");
+            }).start();
         }
         @JavascriptInterface public String getReminder() { return Reminder.get(MainActivity.this); }
         @JavascriptInterface public void setReminder(int h, int m, boolean on) {

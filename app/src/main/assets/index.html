@@ -105,6 +105,7 @@ input[type=time]{font-size:17px;padding:8px 10px;border-radius:10px;border:1px s
     <p>Θα σε ρωτήσω επτά πράγματα, ένα τη φορά. Απάντησε με τη φωνή σου ή γράφοντας.</p>
     <button class="big" id="startBtn">Ξεκίνα τη σημερινή καταγραφή</button>
     <button class="ghost" id="resumeBtn" style="width:100%;margin-top:10px" hidden>Συνέχισε την ημιτελή</button>
+    <button class="ghost" id="restoreHint" style="width:100%;margin-top:10px" hidden>Έχεις αντίγραφο ασφαλείας; Επαναφορά</button>
     <button class="repbtn" id="repBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Αναφορά για την ψυχολόγο</button>
   </section>
 
@@ -120,11 +121,13 @@ input[type=time]{font-size:17px;padding:8px 10px;border-radius:10px;border:1px s
     <button class="ghost" id="copyBak">Αντιγραφή αντιγράφου ασφαλείας</button>
     <button class="ghost" id="shareBak">Αποθήκευση αντιγράφου σε…</button>
   </div>
-  <details class="bak"><summary>Επαναφορά από αντίγραφο ασφαλείας</summary>
-    <p class="note" style="margin-top:8px">Επικόλλησε εδώ το κείμενο του αντιγράφου ασφαλείας.</p>
-    <textarea id="bakTxt" style="min-height:90px" placeholder="Επικόλληση αντιγράφου…"></textarea>
-    <div class="tools"><button class="ghost" id="bakGo">Επαναφορά</button></div>
-    <p class="note" id="bakMsg"></p>
+  <details class="bak" id="bakBox"><summary>Επαναφορά από αντίγραφο ασφαλείας</summary>
+    <p class="note" style="margin-top:8px">Διάλεξε το αρχείο <b>imerologio-antigrafo-asfaleias.txt</b> από τον φάκελο Λήψεις → Imerologio, ή επικόλλησε το κείμενο του αντιγράφου.</p>
+    <div class="tools"><button class="big" id="bakFileBtn" style="flex:1 1 100%">Επαναφορά από αρχείο</button></div>
+    <input type="file" id="bakFile" accept=".txt,.json,text/plain,application/json" hidden>
+    <textarea id="bakTxt" style="min-height:90px;margin-top:12px" placeholder="…ή επικόλληση αντιγράφου εδώ"></textarea>
+    <div class="tools"><button class="ghost" id="bakGo">Επαναφορά από το κείμενο</button></div>
+    <p class="note" id="bakMsg" aria-live="polite"></p>
   </details>
   <p class="note" id="storeNote"></p>
   <p class="note">Η εφαρμογή συνοδεύει τη θεραπεία σου, δεν την αντικαθιστά. Αν νιώσεις ότι δεν είσαι ασφαλής: <button class="tel" data-tel="112">112</button>, Γραμμή παρέμβασης για την αυτοκτονία <button class="tel" data-tel="1018">1018</button>, Γραμμή ψυχοκοινωνικής υποστήριξης <button class="tel" data-tel="10306">10306</button>.</p>
@@ -285,12 +288,16 @@ setVoice();
 /* ---------- storage ---------- */
 function sortE(){entries.sort((a,b)=>b.ts-a.ts)}
 function loadLocal(){entries=ls.get('entries')||[];sortE();renderList()}
+let bakTimer=0;
+const canBak=()=>{try{return !!(A&&A.canAutoBackup&&A.canAutoBackup())}catch(e){return false}};
+function backupSoon(){if(!canBak())return;clearTimeout(bakTimer);bakTimer=setTimeout(()=>{try{A.autoBackup('IMEROLOGIO-BACKUP\n'+JSON.stringify(entries))}catch(e){}},600)}
+window.onAutoBackup=ok=>{if(ok)$('storeNote').textContent=STORE_OK};
 async function saveEntry(e){
   const i=entries.findIndex(x=>x.id===e.id);if(i>=0)entries[i]=e;else entries.push(e);sortE();
-  ls.set('entries',entries);renderList();
+  ls.set('entries',entries);renderList();backupSoon();
 }
 async function delEntry(id){
-  entries=entries.filter(x=>x.id!==id);ls.set('entries',entries);renderList();
+  entries=entries.filter(x=>x.id!==id);ls.set('entries',entries);renderList();backupSoon();
 }
 function renderList(){
   const L=$('list');
@@ -304,6 +311,7 @@ function renderList(){
   $('todayTxt').textContent=done?'Έχεις κάνει καταγραφή σήμερα':'Δεν έχεις γράψει ακόμα σήμερα';
   $('startBtn').textContent=done?'Νέα καταγραφή':'Ξεκίνα τη σημερινή καταγραφή';
   $('resumeBtn').hidden=!ls.get('draft');
+  $('restoreHint').hidden=entries.length>0;
   if(typeof renderCal==='function')renderCal();
 }
 $('list').addEventListener('click',ev=>{const b=ev.target.closest('.item');if(!b)return;const e=entries.find(x=>x.id===b.dataset.id);if(e)openView(e)});
@@ -405,13 +413,18 @@ async function copy(t){try{if(A)return A.copy(t);await navigator.clipboard.write
 $('copyOne').addEventListener('click',async()=>{$('viewMsg').textContent=await copy(asText(shown))?'Αντιγράφηκε.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
 $('copyAll').addEventListener('click',async()=>{const ok=await copy(entries.map(asText).join('\n\n———\n\n'));$('storeNote').textContent=ok?'Αντιγράφηκαν όλες οι καταγραφές.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
 $('copyBak').addEventListener('click',async()=>{const ok=await copy('IMEROLOGIO-BACKUP\n'+JSON.stringify(entries));$('storeNote').textContent=ok?'Το αντίγραφο αντιγράφηκε. Επικόλλησέ το σε μια σημείωση ή ένα αρχείο στο κινητό σου.':'Η αντιγραφή δεν επιτράπηκε σε αυτή την προβολή.'});
-$('bakGo').addEventListener('click',()=>{
-  try{const t=$('bakTxt').value.trim().replace(/^IMEROLOGIO-BACKUP\s*/,'');const arr=JSON.parse(t);if(!Array.isArray(arr))throw 0;
-    const have=new Set(entries.map(x=>x.id));let n=0;
-    for(const e of arr){if(e&&typeof e.id==='string'&&typeof e.ts==='number'&&!have.has(e.id)){entries.push({id:e.id,ts:e.ts,day:String(e.day||dayKey(new Date(e.ts))),a:e.a||{},r:e.r||{},saved:true});n++}}
-    sortE();ls.set('entries',entries);renderList();$('bakMsg').textContent='Επαναφέρθηκαν '+n+' καταγραφές.';$('bakTxt').value=''}
-  catch(err){$('bakMsg').textContent='Το κείμενο δεν μοιάζει με αντίγραφο ασφαλείας της εφαρμογής.'}
-});
+function restoreText(raw){
+  const t=String(raw||'').trim().replace(/^﻿?IMEROLOGIO-BACKUP\s*/,'');const arr=JSON.parse(t);if(!Array.isArray(arr))throw 0;
+  const have=new Set(entries.map(x=>x.id));let n=0;
+  for(const e of arr){if(e&&typeof e.id==='string'&&typeof e.ts==='number'&&!have.has(e.id)){entries.push({id:e.id,ts:e.ts,day:String(e.day||dayKey(new Date(e.ts))),a:e.a||{},r:e.r||{},saved:true});n++}}
+  sortE();ls.set('entries',entries);renderList();backupSoon();return n;
+}
+function restoreMsg(n){$('bakMsg').textContent=n?`Επαναφέρθηκαν ${n} ${n===1?'καταγραφή':'καταγραφές'}.`:'Όλες οι καταγραφές του αντιγράφου υπάρχουν ήδη.'}
+$('bakGo').addEventListener('click',()=>{try{restoreMsg(restoreText($('bakTxt').value));$('bakTxt').value=''}catch(err){$('bakMsg').textContent='Το κείμενο δεν μοιάζει με αντίγραφο ασφαλείας της εφαρμογής.'}});
+$('bakFileBtn').addEventListener('click',()=>{$('bakFile').value='';$('bakFile').click()});
+$('bakFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{restoreMsg(restoreText(await f.text()))}catch(err){$('bakMsg').textContent='Αυτό το αρχείο δεν είναι αντίγραφο ασφαλείας της εφαρμογής.'}});
+$('restoreHint').addEventListener('click',()=>{$('bakBox').open=true;$('bakBox').scrollIntoView({behavior:'smooth',block:'start'})});
 $('homeBtn').addEventListener('click',()=>{stopSpeak();show('home');renderList()});
 $('editOne').addEventListener('click',()=>start(JSON.parse(JSON.stringify(shown)),0));
 $('delOne').addEventListener('click',()=>{$('delConfirm').hidden=false});
@@ -419,8 +432,10 @@ $('delNo').addEventListener('click',()=>{$('delConfirm').hidden=true});
 $('delYes').addEventListener('click',async()=>{await delEntry(shown.id);show('home')});
 
 /* ---------- boot ---------- */
+const STORE_OK='Οι καταγραφές σου αποθηκεύονται μόνο σε αυτό το κινητό, χωρίς internet. Μετά από κάθε αλλαγή κρατιέται αυτόματα αντίγραφο στον φάκελο Λήψεις → Imerologio, που μένει ακόμα κι αν απεγκαταστήσεις την εφαρμογή.';
 loadLocal();
-$('storeNote').textContent='Οι καταγραφές σου αποθηκεύονται μόνο σε αυτό το κινητό. Η εφαρμογή δεν έχει καν πρόσβαση στο internet. Αν την απεγκαταστήσεις ή σβήσεις τα δεδομένα της, χάνονται: κράτα κάθε τόσο αντίγραφο ασφαλείας.';
+$('storeNote').textContent=canBak()?STORE_OK:'Οι καταγραφές σου αποθηκεύονται μόνο σε αυτό το κινητό. Η εφαρμογή δεν έχει καν πρόσβαση στο internet. Αν την απεγκαταστήσεις ή σβήσεις τα δεδομένα της, χάνονται: κράτα κάθε τόσο αντίγραφο ασφαλείας.';
+if(entries.length)backupSoon();
 /* ---------- αναφορά για την ψυχολόγο (PDF) ---------- */
 let repFrom='',repTo='',repPreset=null;
 const fmtD=k=>parseDay(k).toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit',year:'numeric'});
