@@ -21,6 +21,12 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.util.Base64;
+
+import androidx.core.content.FileProvider;
+
+import java.io.File;
+import java.io.FileOutputStream;
 
 import org.json.JSONObject;
 
@@ -203,6 +209,42 @@ public class MainActivity extends Activity {
                 i.putExtra(Intent.EXTRA_TEXT, text);
                 startActivity(Intent.createChooser(i, "Αποθήκευση αντιγράφου"));
             });
+        }
+        @JavascriptInterface public void savePdf(String b64, String name, boolean open) {
+            try {
+                File dir = new File(getCacheDir(), "reports");
+                dir.mkdirs();
+                File[] old = dir.listFiles();
+                if (old != null) for (File f : old) f.delete();
+                File f = new File(dir, name.replaceAll("[^A-Za-z0-9._-]", "_"));
+                try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(b64, Base64.DEFAULT)); }
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                runOnUiThread(() -> {
+                    try {
+                        if (open) {
+                            Intent v = new Intent(Intent.ACTION_VIEW);
+                            v.setDataAndType(uri, "application/pdf");
+                            v.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(v);
+                            js("window.onPdfSaved&&window.onPdfSaved(true,'Το PDF άνοιξε.')");
+                        } else {
+                            Intent i = new Intent(Intent.ACTION_SEND);
+                            i.setType("application/pdf");
+                            i.putExtra(Intent.EXTRA_STREAM, uri);
+                            i.putExtra(Intent.EXTRA_SUBJECT, "Ημερολόγιο σκέψεων - αναφορά");
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(i, "Αποστολή αναφοράς"));
+                            js("window.onPdfSaved&&window.onPdfSaved(true,'Διάλεξε πώς θα το στείλεις (email, Viber κ.λπ.).')");
+                        }
+                    } catch (Exception ex) {
+                        js("window.onPdfSaved&&window.onPdfSaved(false," + JSONObject.quote(open
+                                ? "Δεν βρέθηκε εφαρμογή για προβολή PDF. Χρησιμοποίησε την «Αποστολή»."
+                                : "Δεν άνοιξε η αποστολή. Δοκίμασε ξανά.") + ")");
+                    }
+                });
+            } catch (Exception ex) {
+                js("window.onPdfSaved&&window.onPdfSaved(false,'')");
+            }
         }
         @JavascriptInterface public String getReminder() { return Reminder.get(MainActivity.this); }
         @JavascriptInterface public void setReminder(int h, int m, boolean on) {

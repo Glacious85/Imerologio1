@@ -105,6 +105,7 @@ input[type=time]{font-size:17px;padding:8px 10px;border-radius:10px;border:1px s
     <p>Θα σε ρωτήσω επτά πράγματα, ένα τη φορά. Απάντησε με τη φωνή σου ή γράφοντας.</p>
     <button class="big" id="startBtn">Ξεκίνα τη σημερινή καταγραφή</button>
     <button class="ghost" id="resumeBtn" style="width:100%;margin-top:10px" hidden>Συνέχισε την ημιτελή</button>
+    <button class="repbtn" id="repBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Αναφορά για την ψυχολόγο</button>
   </section>
 
   <p class="note" id="ttsNote" hidden>Δεν βρέθηκε ελληνική φωνή στο κινητό. Πήγαινε Ρυθμίσεις → Προσβασιμότητα (ή Γλώσσα) → Μετατροπή κειμένου σε ομιλία και εγκατάστησε τα ελληνικά.</p>
@@ -187,6 +188,45 @@ input[type=range]{width:100%;accent-color:var(--acc);height:36px}
 .danger{color:#c0392b;border-color:#c0392b55}
 .confirm{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
 </style>
+<style>
+.repbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:10px;border-radius:16px;border:1.5px solid var(--acc2);color:var(--acc2);font-weight:600;background:none;position:relative}
+.repbtn svg{width:20px;height:20px}
+.rep h2{font:500 26px/1.15 Literata,Georgia,serif;margin:0 0 6px}
+.rep>p{color:var(--mute);margin:0 0 18px}
+.fld{display:block;margin:16px 0 0;font-weight:600;font-size:15px}
+.fld small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.fld input[type=text],.fld textarea{margin-top:6px;font-weight:400;width:100%;font-size:16px;border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px 12px;color:var(--ink)}
+.fld textarea{min-height:110px}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.presets button{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:15px}
+.presets button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.range{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.range label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.rcount{margin:18px 0 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-weight:500}
+.repact{display:grid;gap:10px;margin-top:16px}
+.big:disabled,.ghost:disabled{opacity:.45}
+</style>
+<main id="rep" hidden>
+  <section class="card rep">
+    <h2>Αναφορά για την ψυχολόγο</h2>
+    <p>Ένα οργανωμένο PDF με σύνοψη, γράφημα της έντασης και όλες τις καταγραφές του διαστήματος, έτοιμο να το στείλεις.</p>
+    <div class="fld">Διάστημα</div>
+    <div class="presets" id="rPresets"></div>
+    <div class="range">
+      <label>Από<input type="date" id="rFrom"></label>
+      <label>Έως<input type="date" id="rTo"></label>
+    </div>
+    <label class="fld">Όνομα στην αναφορά <small>Προαιρετικό.</small><input type="text" id="rName" autocomplete="name"></label>
+    <label class="fld">Σημείωμα για τη συνεδρία <small>Προαιρετικό: τι θέλεις να συζητήσετε, τι παρατήρησες αυτές τις μέρες.</small><textarea id="rNote"></textarea></label>
+    <div class="rcount" id="rCount"></div>
+    <div class="repact">
+      <button class="big" id="rMake">Δημιουργία και αποστολή PDF</button>
+      <button class="ghost" id="rOpen">Προβολή του PDF</button>
+      <button class="ghost" id="rBack">Πίσω</button>
+    </div>
+    <p class="note" id="rMsg" aria-live="polite"></p>
+  </section>
+</main>
 <main id="view" hidden>
   <section class="card sum" id="sumCard"></section>
   <div class="tools">
@@ -238,7 +278,7 @@ $('today').textContent=new Date().toLocaleDateString('el-GR',{weekday:'long',day
 const hr=new Date().getHours();
 $('greet').textContent=hr<12?'Καλημέρα. Τι κουβαλάς σήμερα;':hr<19?'Πώς πάει η μέρα σου;':'Πώς ήταν η μέρα σου;';
 
-function show(v){for(const id of ['home','sess','view'])$(id).hidden=id!==v;$('calOpen').disabled=v!=='home';window.scrollTo(0,0)}
+function show(v){for(const id of ['home','sess','view','rep'])$(id).hidden=id!==v;$('calOpen').disabled=v!=='home';window.scrollTo(0,0)}
 function setVoice(){$('voiceTog').setAttribute('aria-pressed',voiceOn);$('voiceTog').setAttribute('aria-label',voiceOn?'Φωνή ενεργή':'Φωνή κλειστή')}
 setVoice();
 
@@ -381,13 +421,194 @@ $('delYes').addEventListener('click',async()=>{await delEntry(shown.id);show('ho
 /* ---------- boot ---------- */
 loadLocal();
 $('storeNote').textContent='Οι καταγραφές σου αποθηκεύονται μόνο σε αυτό το κινητό. Η εφαρμογή δεν έχει καν πρόσβαση στο internet. Αν την απεγκαταστήσεις ή σβήσεις τα δεδομένα της, χάνονται: κράτα κάθε τόσο αντίγραφο ασφαλείας.';
+/* ---------- αναφορά για την ψυχολόγο (PDF) ---------- */
+let repFrom='',repTo='',repPreset=null;
+const fmtD=k=>parseDay(k).toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit',year:'numeric'});
+const fmtLong=ts=>new Date(ts).toLocaleString('el-GR',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+const norm=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+function presets(){
+  const out=[['7','7 ημέρες'],['14','14 ημέρες'],['30','30 ημέρες'],['all','Όλες']];
+  const last=ls.get('lastRep');
+  if(last&&last<dayKey(new Date()))out.unshift(['last','Από την τελευταία αναφορά']);
+  $('rPresets').innerHTML=out.map(([k,l])=>`<button type="button" data-p="${k}" class="${k===repPreset?'on':''}">${l}</button>`).join('');
+}
+function setPreset(p){
+  const t=new Date();repTo=dayKey(t);
+  if(p==='all')repFrom=entries.length?entries.reduce((m,e)=>e.day<m?e.day:m,repTo):repTo;
+  else if(p==='last'){const d=parseDay(ls.get('lastRep'));d.setDate(d.getDate()+1);repFrom=dayKey(d)}
+  else{const f=new Date();f.setDate(f.getDate()-(+p-1));repFrom=dayKey(f)}
+  repPreset=p;$('rFrom').value=repFrom;$('rTo').value=repTo;presets();repCount();
+}
+const repEntries=()=>entries.filter(e=>e.day>=repFrom&&e.day<=repTo).sort((a,b)=>a.ts-b.ts);
+function repCount(){
+  const n=repEntries().length;
+  $('rCount').textContent=n?`Θα συμπεριληφθ${n===1?'εί 1 καταγραφή':'ούν '+n+' καταγραφές'} (${fmtD(repFrom)} – ${fmtD(repTo)}).`:'Δεν υπάρχουν καταγραφές σε αυτό το διάστημα.';
+  $('rMake').disabled=$('rOpen').disabled=!n;
+}
+function openRep(){
+  const t=dayKey(new Date());$('rFrom').max=$('rTo').max=t;
+  $('rName').value=ls.get('repName')||'';$('rNote').value='';$('rMsg').textContent='';
+  show('rep');setPreset(ls.get('lastRep')&&ls.get('lastRep')<t?'last':'7');
+}
+$('repBtn').addEventListener('click',openRep);
+$('rBack').addEventListener('click',()=>show('home'));
+$('rPresets').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setPreset(b.dataset.p)});
+for(const id of ['rFrom','rTo'])$(id).addEventListener('change',()=>{
+  repFrom=$('rFrom').value||repFrom;repTo=$('rTo').value||repTo;
+  if(repFrom>repTo){[repFrom,repTo]=[repTo,repFrom];$('rFrom').value=repFrom;$('rTo').value=repTo}
+  repPreset=null;presets();repCount();
+});
+
+function loadLib(){
+  if(window.pdfMake&&window.pdfMake.vfs)return Promise.resolve();
+  const add=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>bad(new Error(src));document.head.appendChild(s)});
+  return add('lib/pdfmake.min.js').then(()=>add('lib/vfs_fonts.js'));
+}
+
+function repStats(list){
+  const nums=k=>list.map(e=>(e.r||{})[k]).filter(v=>typeof v==='number');
+  const avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+  const pairs=list.filter(e=>e.r&&typeof e.r.intensity==='number'&&typeof e.r.after==='number');
+  const emo={};
+  for(const e of list){
+    for(const part of String((e.a||{}).emotion||'').split(/[,;\n·]+|\s+και\s+/)){
+      const t=part.trim().replace(/\s*\d+\s*%?$/,'');if(!t||t.length>30)continue;
+      const k=norm(t);(emo[k]=emo[k]||{l:t.charAt(0).toUpperCase()+t.slice(1),n:0}).n++;
+    }
+  }
+  const d0=parseDay(repFrom),d1=parseDay(repTo);
+  return{n:list.length,days:new Set(list.map(e=>e.day)).size,span:Math.round((d1-d0)/864e5)+1,
+    before:avg(pairs.map(e=>e.r.intensity)),after:avg(pairs.map(e=>e.r.after)),
+    belief:avg(nums('belief')),alt:avg(nums('altBelief')),
+    emotions:Object.values(emo).sort((a,b)=>b.n-a.n).slice(0,6),
+    improved:pairs.filter(e=>e.r.after<e.r.intensity).length,pairs:pairs.length};
+}
+
+function chartSvg(list){
+  // ανά ημέρα: μέση ένταση πριν και μετά
+  const byDay={};
+  for(const e of list){const r=e.r||{};if(typeof r.intensity!=='number'||typeof r.after!=='number')continue;
+    (byDay[e.day]=byDay[e.day]||{b:[],a:[]}).b.push(r.intensity);byDay[e.day].a.push(r.after)}
+  const days=Object.keys(byDay).sort();if(days.length<2)return null;
+  const W=515,H=170,L=30,B=28,T=10,cw=(W-L)/days.length,bw=Math.min(14,cw*0.32);
+  const y=v=>T+(H-T-B)*(1-v/100),av=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  let g='';
+  for(const v of [0,50,100])g+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#dcd7e8" stroke-width="0.6"/><text x="${L-6}" y="${y(v)+3}" font-size="7" text-anchor="end" fill="#625e7d">${v}%</text>`;
+  const every=Math.ceil(days.length/12);
+  days.forEach((k,i)=>{
+    const cx=L+cw*i+cw/2,b=av(byDay[k].b),a=av(byDay[k].a);
+    g+=`<rect x="${cx-bw-1}" y="${y(b)}" width="${bw}" height="${y(0)-y(b)}" fill="#3b3577"/>`;
+    g+=`<rect x="${cx+1}" y="${y(a)}" width="${bw}" height="${y(0)-y(a)}" fill="#e0845d"/>`;
+    if(i%every===0){const d=parseDay(k);g+=`<text x="${cx}" y="${H-B+12}" font-size="7" text-anchor="middle" fill="#625e7d">${d.getDate()}/${d.getMonth()+1}</text>`}
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;
+}
+
+function buildDoc(){
+  const list=repEntries(),st=repStats(list),name=$('rName').value.trim(),note=$('rNote').value.trim();
+  const C={ink:'#1d1b33',mute:'#625e7d',ind:'#3b3577',acc:'#c9572f',soft:'#f4f1f9',line:'#dcd7e8'};
+  const pct=v=>v==null?'—':v+'%';
+  const tile=(big,lab)=>({stack:[{text:big,fontSize:17,bold:true,color:C.ind},{text:lab,fontSize:8.5,color:C.mute,margin:[0,2,0,0]}],fillColor:C.soft,margin:[8,8,8,8]});
+  const content=[
+    {text:'Ημερολόγιο σκέψεων',fontSize:9,color:C.acc,bold:true,characterSpacing:0.3},
+    {text:'Αναφορά καταγραφών',style:'h1',margin:[0,2,0,6]},
+    {columns:[
+      {stack:[name?{text:[{text:'Όνομα: ',color:C.mute},name]}:'',{text:[{text:'Περίοδος: ',color:C.mute},`${fmtD(repFrom)} – ${fmtD(repTo)}`]}]},
+      {text:[{text:'Δημιουργήθηκε: ',color:C.mute},new Date().toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit',year:'numeric'})],alignment:'right'}
+    ],fontSize:10},
+    {canvas:[{type:'line',x1:0,y1:0,x2:515,y2:0,lineWidth:1,lineColor:C.line}],margin:[0,10,0,4]},
+    {text:'Σύνοψη',style:'h2'},
+    {table:{widths:['*','*','*','*'],body:[[
+      tile(String(st.n),st.n===1?'καταγραφή':'καταγραφές'),
+      tile(`${st.days}/${st.span}`,'ημέρες με καταγραφή'),
+      tile(`${pct(st.before)} / ${pct(st.after)}`,'μέση ένταση συναισθήματος: πριν / μετά'),
+      tile(`${pct(st.belief)} / ${pct(st.alt)}`,'μέση πίστη: αρχική / εναλλακτική σκέψη')
+    ]]},layout:{hLineWidth:()=>0,vLineWidth:()=>3,vLineColor:()=>'#ffffff',paddingLeft:()=>0,paddingRight:()=>0,paddingTop:()=>0,paddingBottom:()=>0}}
+  ];
+  const lines=[];
+  if(st.before!=null&&st.after!=null){
+    const d=st.before-st.after;
+    lines.push(d>0?`Μετά την εναλλακτική σκέψη, η ένταση του συναισθήματος ήταν κατά μέσο όρο ${d} μονάδες χαμηλότερη (μείωση σε ${st.improved} από ${st.pairs} καταγραφές).`
+      :d<0?`Μετά την εναλλακτική σκέψη, η ένταση του συναισθήματος ήταν κατά μέσο όρο ${-d} μονάδες υψηλότερη.`
+      :'Κατά μέσο όρο, η ένταση του συναισθήματος έμεινε ίδια μετά την εναλλακτική σκέψη.');
+  }
+  if(st.emotions.length)lines.push({text:[{text:'Συχνότερα συναισθήματα: ',bold:true},st.emotions.map(e=>`${e.l} (${e.n})`).join(', ')]});
+  if(lines.length)content.push({ul:lines,margin:[0,10,0,0],color:C.ink});
+  const svg=chartSvg(list);
+  if(svg)content.push(
+    {text:'Ένταση συναισθήματος ανά ημέρα',style:'h3'},
+    {svg,width:515},
+    {columns:[{canvas:[{type:'rect',x:0,y:2,w:8,h:8,color:C.ind}],width:12},{text:'Πριν (όπως το ένιωσες)',width:'auto',fontSize:8.5,color:C.mute},{text:'',width:14},
+      {canvas:[{type:'rect',x:0,y:2,w:8,h:8,color:'#e0845d'}],width:12},{text:'Μετά την εναλλακτική σκέψη',width:'auto',fontSize:8.5,color:C.mute}],margin:[0,4,0,0]});
+  if(note)content.push({text:'Σημείωμα για τη συνεδρία',style:'h2'},
+    {table:{widths:['*'],body:[[{text:note,margin:[10,8,10,8]}]]},layout:{hLineWidth:()=>0,vLineWidth:i=>i===0?3:0,vLineColor:()=>C.acc,fillColor:()=>C.soft}});
+  // επισκόπηση
+  content.push({text:'Επισκόπηση',style:'h2'},{table:{headerRows:1,dontBreakRows:true,widths:[52,'*',90,58],body:[
+    [{text:'Ημερομηνία',style:'th'},{text:'Αρχική σκέψη',style:'th'},{text:'Συναίσθημα',style:'th'},{text:'Ένταση πριν / μετά',style:'th',alignment:'right'}],
+    ...list.map(e=>{const a=e.a||{},r=e.r||{};return[
+      {text:new Date(e.ts).toLocaleDateString('el-GR',{day:'2-digit',month:'2-digit'}),color:C.mute},
+      a.thought||'—',a.emotion||'—',
+      {text:(typeof r.intensity==='number'?r.intensity:'—')+' / '+(typeof r.after==='number'?r.after:'—'),alignment:'right',noWrap:true}]})
+  ]},layout:{hLineWidth:(i,n)=>i===0||i===n.table.body.length?0:0.5,vLineWidth:()=>0,hLineColor:()=>C.line,paddingTop:()=>5,paddingBottom:()=>5},fontSize:9.5});
+  // αναλυτικά
+  content.push({text:'Αναλυτικά οι καταγραφές',style:'h2',pageBreak:'before'});
+  list.forEach((e,i)=>{
+    const a=e.a||{},r=e.r||{};
+    const row=(lab,sub,val)=>[{stack:[{text:lab,bold:true,fontSize:9,color:C.ind},sub?{text:sub,fontSize:8,color:C.mute,margin:[0,1,0,0]}:'']},{text:val||'—'}];
+    content.push({stack:[
+      {text:`${i+1}. ${fmtLong(e.ts)}`,bold:true,fontSize:11.5,margin:[0,i?14:2,0,6]},
+      {table:{widths:[118,'*'],dontBreakRows:true,body:[
+        row('Κατάσταση','',a.sit),
+        row('Αυτόματη σκέψη',typeof r.belief==='number'?`πίστη ${r.belief}%`:'',a.thought),
+        row('Συναίσθημα',typeof r.intensity==='number'?`ένταση ${r.intensity}%`:'',a.emotion),
+        row('Συμπεριφορά','',a.behav),
+        row('Στοιχεία υπέρ της σκέψης','',a.pro),
+        row('Στοιχεία κατά της σκέψης','',a.con),
+        row('Εναλλακτική σκέψη',typeof r.altBelief==='number'?`πίστη ${r.altBelief}%`:'',a.alt),
+        row('Συναίσθημα μετά','',typeof r.after==='number'?`${r.after}%`+(typeof r.intensity==='number'?`  (από ${r.intensity}%)`:''):'')
+      ]},layout:{hLineWidth:(j,n)=>j===0||j===n.table.body.length?0.8:0.4,vLineWidth:()=>0,hLineColor:j=>j===0?C.ind:C.line,paddingTop:()=>5,paddingBottom:()=>5,fillColor:j=>j%2?null:C.soft}}
+    ],unbreakable:JSON.stringify(a).length<900});
+  });
+  content.push({text:'Οι βαθμολογίες (0–100%) είναι προσωπικές εκτιμήσεις τη στιγμή της καταγραφής. Η αναφορά δημιουργήθηκε από την εφαρμογή «Ημερολόγιο σκέψεων» στο κινητό.',fontSize:8,color:C.mute,margin:[0,18,0,0]});
+  return{
+    pageSize:'A4',pageMargins:[40,50,40,46],
+    info:{title:'Ημερολόγιο σκέψεων – Αναφορά '+fmtD(repFrom)+' – '+fmtD(repTo)},
+    defaultStyle:{font:'Roboto',fontSize:10.5,lineHeight:1.22,color:C.ink},
+    header:p=>p===1?null:{text:`Ημερολόγιο σκέψεων${name?' · '+name:''} · ${fmtD(repFrom)} – ${fmtD(repTo)}`,fontSize:8,color:C.mute,margin:[40,22,40,0]},
+    footer:(p,n)=>({columns:[{text:'Προσωπικό και εμπιστευτικό',fontSize:8,color:C.mute},{text:`Σελίδα ${p} από ${n}`,alignment:'right',fontSize:8,color:C.mute}],margin:[40,14,40,0]}),
+    styles:{h1:{fontSize:22,bold:true,color:C.ind},h2:{fontSize:13.5,bold:true,color:C.ind,margin:[0,16,0,8]},h3:{fontSize:10.5,bold:true,margin:[0,14,0,6]},th:{bold:true,fontSize:8.5,color:C.mute}},
+    content
+  };
+}
+
+let repOpenMode=false;
+async function makePdf(open){repOpenMode=!!open;
+  const n=$('rName').value.trim();ls.set('repName',n);
+  $('rMsg').textContent='Δημιουργείται το PDF…';$('rMake').disabled=$('rOpen').disabled=true;
+  try{
+    await loadLib();
+    const doc=window.pdfMake.createPdf(buildDoc());
+    const fname=`Imerologio_anafora_${repFrom}_${repTo}.pdf`;
+    if(A){
+      doc.getBase64(b64=>{try{A.savePdf(b64,fname,!!open)}catch(e){window.onPdfSaved(false,'')}});
+    }else{doc.download(fname);window.onPdfSaved(true,'')}
+  }catch(e){window.onPdfSaved(false,'')}
+}
+window.onPdfSaved=(ok,msg)=>{
+  repCount();
+  if(ok){if(!repOpenMode)ls.set('lastRep',repTo);$('rMsg').textContent=msg||'Το PDF είναι έτοιμο.'}
+  else $('rMsg').textContent=msg||'Κάτι πήγε στραβά στη δημιουργία του PDF. Δοκίμασε ξανά.';
+};
+$('rMake').addEventListener('click',()=>makePdf(false));
+$('rOpen').addEventListener('click',()=>makePdf(true));
+
 dict=!!A;
 window.onPartial=t=>{$('partial').textContent=t||''};
 window.onFinal=t=>{if(!t)return;const x=$('ans');x.value=(x.value.trim()?x.value.trimEnd()+' ':'')+t.trim();$('partial').textContent='';collect()};
 window.onListenState=on=>{listening=!!on;micUI();if(!on)$('partial').textContent=''};
 window.onListenError=m=>{listening=false;micUI();$('micMsg').textContent=m};
 window.onTtsMissing=()=>{$('ttsNote').hidden=false};
-window.goBack=()=>{if(!$('calSheet').hidden){closeCal();return true}if(!$('sess').hidden){$('quitBtn').click();return true}if(!$('view').hidden){$('homeBtn').click();return true}return false};
+window.goBack=()=>{if(!$('calSheet').hidden){closeCal();return true}if(!$('rep').hidden){show('home');return true}if(!$('sess').hidden){$('quitBtn').click();return true}if(!$('view').hidden){$('homeBtn').click();return true}return false};
 /* καθημερινή υπενθύμιση */
 function showRem(v){const [t,on]=String(v||'21:00|0').split('|');$('remTime').value=t;$('remOn').checked=on==='1';
   $('remMsg').textContent=on==='1'?'Θα σου θυμίζω κάθε μέρα στις '+t+'.':'Η υπενθύμιση είναι κλειστή.'}
